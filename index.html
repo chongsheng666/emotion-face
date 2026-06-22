@@ -1,0 +1,89 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+<title>人脸情绪识别</title>
+<script src="https://cdn.jsdelivr.net/npm/@tensorflow/tfjs@4.14.0/dist/tf.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/face-api.js@0.22.2/dist/face-api.min.js"></script>
+<style>
+*{margin:0;padding:0;font-family:system-ui}
+body{background:#111217;color:#fff;padding:15px;text-align:center}
+h2{font-size:22px;margin:12px 0;color:#82bfff}
+#result{font-size:24px;margin:15px 0;color:#b4d8ff;font-weight:bold;min-height:30px}
+#video{width:100%;max-height:70vh;border:2px solid #4285F4;border-radius:10px;background:#000}
+#startBtn{margin:16px 0;padding:12px 30px;font-size:18px;background:#3b82f6;color:#fff;border:none;border-radius:8px}
+.tip{margin-top:14px;color:#aaa;font-size:14px}
+</style>
+</head>
+<body>
+<h2>人脸实时情绪识别</h2>
+<div id="result">等待点击启动</div>
+<button id="startBtn">点击开始识别</button>
+<video id="video" autoplay playsinline muted></video>
+<div class="tip">光线充足正对脸部<br>苹果手机务必点击按钮启动</div>
+
+<script>
+const EMOTION_TEXT = ["平静","开心","悲伤","惊讶","愤怒","恐惧","厌恶"];
+const EMOTION_KEY = ["neutral","happy","sad","surprised","angry","fearful","disgusted"];
+const video = document.getElementById("video");
+const showText = document.getElementById("result");
+const startBtn = document.getElementById("startBtn");
+let modelReady = false;
+// 官方稳定模型地址，解决加载卡死
+const MODEL_URL = "https://cdn.jsdelivr.net/npm/face-api.js@0.22.2/weights";
+
+async function loadModel(){
+  try{
+    showText.innerText="正在加载AI模型，请稍等...";
+    await faceapi.nets.tinyFaceDetector.loadFromUri(MODEL_URL);
+    await faceapi.nets.faceExpressionNet.loadFromUri(MODEL_URL);
+    modelReady = true;
+    showText.innerText="模型就绪，点击按钮开启识别";
+  }catch(err){
+    showText.innerText="模型加载失败，切换Wi‑Fi重试";
+  }
+}
+
+async function openCamera(){
+  try{
+    const opt = {video:{facingMode:"user",width:{ideal:600},height:{ideal:600}}};
+    const stream = await navigator.mediaDevices.getUserMedia(opt);
+    video.srcObject = stream;
+    startBtn.style.display="none";
+    startDetect();
+  }catch(err){
+    if(err.name=="NotAllowedError"){
+      showText.innerText="摄像头权限被拒绝";
+    }else{
+      showText.innerText="打开摄像头失败";
+    }
+  }
+}
+
+function startDetect(){
+  setInterval(async()=>{
+    if(!modelReady) return;
+    const faceInfo = await faceapi.detectSingleFace(video,new faceapi.TinyFaceDetectorOptions()).withFaceExpressions();
+    if(!faceInfo){
+      showText.innerText="未检测到人脸";return;
+    }
+    const expr = faceInfo.expressions;
+    let maxKey = Object.keys(expr).sort((a,b)=>expr[b]-expr[a])[0];
+    let idx = EMOTION_KEY.indexOf(maxKey);
+    showText.innerText = `当前情绪：${EMOTION_TEXT[idx]}`;
+  },280)
+}
+
+startBtn.addEventListener("click",()=>{
+  if(modelReady){
+    openCamera();
+  }else{
+    showText.innerText="模型还在加载，请等待";
+  }
+})
+
+loadModel();
+</script>
+</body>
+</html>
